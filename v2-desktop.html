@@ -1,0 +1,1036 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<title>加入队伍 · 16:9 横版游戏 UI</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background:
+      radial-gradient(circle at 15% 15%, #1a1340 0%, transparent 50%),
+      radial-gradient(circle at 85% 85%, #2a1858 0%, transparent 50%),
+      linear-gradient(180deg, #06051a 0%, #0a0820 100%);
+    color: #e6e6f0;
+    user-select: none;
+  }
+  body::before {
+    content: ""; position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(124,92,255,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(124,92,255,0.04) 1px, transparent 1px);
+    background-size: 36px 36px;
+    pointer-events: none;
+  }
+
+  /* ====== 16:9 自适应舞台 ====== */
+  #stage {
+    position: fixed; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    padding: 20px;
+  }
+  #frame {
+    /* 16:9 比例容器：min(100vw - 40px, (100vh - 40px) * 16/9) */
+    width: min(calc(100vw - 40px), calc((100vh - 40px) * 16 / 9));
+    aspect-ratio: 16 / 9;
+    max-height: calc(100vh - 40px);
+    background: linear-gradient(160deg, rgba(28, 22, 60, 0.92) 0%, rgba(20, 16, 44, 0.92) 100%);
+    backdrop-filter: blur(20px);
+    border: 1px solid rgba(124, 92, 255, 0.25);
+    border-radius: 18px;
+    box-shadow:
+      0 20px 80px rgba(0, 0, 0, 0.6),
+      0 0 80px rgba(124, 92, 255, 0.12),
+      inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    overflow: hidden;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+  }
+  #frame::before {
+    content: ""; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+    background: linear-gradient(90deg, transparent, #7c5cff 25%, #5b8cff 50%, #7c5cff 75%, transparent);
+    z-index: 5;
+  }
+
+  /* ====== 顶部条 ====== */
+  .topbar {
+    height: 9%; min-height: 50px;
+    padding: 0 24px;
+    display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    background: linear-gradient(180deg, rgba(0,0,0,0.2), transparent);
+    flex-shrink: 0;
+  }
+  .topbar-left { display: flex; align-items: center; gap: 14px; }
+  .topbar-icon {
+    width: 32px; height: 32px;
+    background: linear-gradient(135deg, #7c5cff, #5b8cff);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 4px 12px rgba(124,92,255,0.4);
+    font-size: 16px;
+  }
+  .topbar-title { font-size: 17px; font-weight: 600; color: #fff; letter-spacing: 1px; }
+  .topbar-sub { font-size: 10px; color: #6a6a85; letter-spacing: 2px; text-transform: uppercase; margin-top: 1px; }
+
+  .topbar-right { display: flex; align-items: center; gap: 14px; }
+  .player-card {
+    display: flex; align-items: center; gap: 10px;
+    padding: 6px 14px 6px 6px;
+    background: rgba(0,0,0,0.25);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 24px;
+  }
+  .player-avatar {
+    width: 32px; height: 32px; border-radius: 50%;
+    background: linear-gradient(135deg, #ff7a8a, #ffb05a);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px; font-weight: 700; color: #fff;
+    border: 2px solid rgba(255,255,255,0.15);
+  }
+  .player-info { line-height: 1.2; }
+  .player-name { font-size: 12px; color: #fff; font-weight: 500; }
+  .player-rank { font-size: 10px; color: #ffb05a; }
+
+  .head-close {
+    width: 30px; height: 30px; border-radius: 50%;
+    background: rgba(255,255,255,0.06);
+    display: flex; align-items: center; justify-content: center;
+    color: #c8c8dc; cursor: pointer; font-size: 13px;
+    transition: all 0.2s;
+  }
+  .head-close:hover { background: rgba(255,80,100,0.25); color: #fff; }
+
+  /* ====== 主体：左右两栏 ====== */
+  .main {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 36% 1fr;
+    min-height: 0;
+  }
+
+  /* ===== 左侧操作面板 ===== */
+  .left-panel {
+    padding: 24px 22px;
+    border-right: 1px solid rgba(255,255,255,0.06);
+    display: flex; flex-direction: column;
+    gap: 14px;
+    background: linear-gradient(180deg, rgba(124,92,255,0.04), transparent);
+    overflow-y: auto;
+  }
+  .section-title {
+    font-size: 11px; color: #8a8aa3;
+    letter-spacing: 1.5px; text-transform: uppercase;
+    display: flex; align-items: center; gap: 6px;
+    margin-bottom: 8px;
+  }
+  .section-title::before {
+    content: ""; width: 3px; height: 12px; border-radius: 2px;
+    background: linear-gradient(180deg, #7c5cff, #5b8cff);
+  }
+
+  .search-row { display: flex; gap: 6px; }
+  .search-input-wrap {
+    flex: 1; position: relative;
+    background: rgba(0,0,0,0.35);
+    border: 1.5px solid rgba(124, 92, 255, 0.25);
+    border-radius: 10px;
+    transition: all 0.2s;
+  }
+  .search-input-wrap:focus-within {
+    border-color: #7c5cff;
+    box-shadow: 0 0 0 3px rgba(124, 92, 255, 0.18);
+  }
+  .search-input-wrap input {
+    width: 100%; height: 42px;
+    padding: 0 78px 0 14px;
+    background: transparent; border: none; outline: none;
+    color: #fff; font-size: 14px; letter-spacing: 1.4px;
+    font-family: inherit;
+  }
+  .search-input-wrap input::placeholder {
+    color: #5a5a78; letter-spacing: 0.5px;
+  }
+  .clear-btn {
+    position: absolute; right: 64px; top: 50%; transform: translateY(-50%);
+    width: 18px; height: 18px; border-radius: 50%;
+    background: rgba(255,255,255,0.08); border: none; cursor: pointer;
+    color: #8a8aa3; font-size: 10px;
+    display: none; align-items: center; justify-content: center;
+  }
+  .clear-btn.show { display: flex; }
+  .paste-btn {
+    position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+    height: 30px; padding: 0 10px;
+    background: rgba(124, 92, 255, 0.18);
+    border: 1px solid rgba(124, 92, 255, 0.4);
+    border-radius: 7px;
+    color: #b8a8ff; font-size: 11px; cursor: pointer;
+    display: flex; align-items: center; gap: 3px;
+    transition: all 0.15s;
+  }
+  .paste-btn:hover { background: rgba(124, 92, 255, 0.3); color: #fff; }
+  .search-btn {
+    width: 56px; height: 42px;
+    background: linear-gradient(135deg, #7c5cff, #5b8cff);
+    border: none; border-radius: 10px;
+    color: #fff; font-size: 13px; font-weight: 600;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.2s;
+    box-shadow: 0 4px 14px rgba(124,92,255,0.35);
+  }
+  .search-btn:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 18px rgba(124,92,255,0.5);
+  }
+  .search-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .hint-text {
+    font-size: 11px; color: #6a6a85;
+    line-height: 1.5;
+  }
+  .hint-text.error { color: #ff7a8a; }
+  .hint-text.success { color: #7adba2; }
+
+  .divider {
+    display: flex; align-items: center; gap: 10px;
+    margin: 4px 0;
+    color: #5a5a78; font-size: 10px;
+    letter-spacing: 2px;
+  }
+  .divider::before, .divider::after {
+    content: ""; flex: 1; height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent);
+  }
+
+  .random-btn {
+    width: 100%; height: 56px;
+    background: linear-gradient(135deg, rgba(124,92,255,0.15), rgba(91,140,255,0.1));
+    border: 1.5px solid rgba(124, 92, 255, 0.4);
+    border-radius: 12px;
+    color: #fff; font-size: 14px; font-weight: 600;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    transition: all 0.2s;
+    position: relative;
+  }
+  .random-btn:hover {
+    background: linear-gradient(135deg, rgba(124,92,255,0.3), rgba(91,140,255,0.2));
+    border-color: #7c5cff;
+    transform: translateY(-1px);
+    box-shadow: 0 6px 18px rgba(124,92,255,0.25);
+  }
+  .random-btn .dice {
+    font-size: 22px;
+    transition: transform 0.4s;
+  }
+  .random-btn:hover .dice { transform: rotate(20deg) scale(1.15); }
+  .random-btn .label-sub { font-size: 11px; color: #8a8aa3; font-weight: 400; }
+
+  .quick-tips {
+    margin-top: auto;
+    padding: 12px 14px;
+    background: rgba(0,0,0,0.25);
+    border: 1px solid rgba(255,255,255,0.05);
+    border-radius: 10px;
+    font-size: 11px; color: #8a8aa3;
+    line-height: 1.7;
+  }
+  .quick-tips b { color: #b8a8ff; font-weight: 500; }
+  .quick-tips code {
+    color: #ffb05a;
+    font-family: "SF Mono", Consolas, monospace;
+    font-size: 11px;
+    background: rgba(255,176,90,0.08);
+    padding: 0 4px; border-radius: 3px;
+  }
+  .quick-tips kbd {
+    display: inline-block; padding: 1px 6px;
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 4px; font-size: 10px;
+    font-family: inherit;
+    color: #c8c8dc;
+  }
+
+  /* ===== 右侧详情区 ===== */
+  .right-panel {
+    padding: 24px 28px;
+    display: flex; flex-direction: column;
+    overflow: hidden;
+    position: relative;
+  }
+  .right-head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 16px;
+  }
+  .right-head .label {
+    font-size: 11px; color: #8a8aa3;
+    letter-spacing: 1.5px; text-transform: uppercase;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .right-head .label::before {
+    content: ""; width: 3px; height: 12px; border-radius: 2px;
+    background: linear-gradient(180deg, #ff7a8a, #ffb05a);
+  }
+  .live-stat {
+    font-size: 11px; color: #7adba2;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .live-stat .dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: #7adba2;
+    box-shadow: 0 0 8px #7adba2;
+    animation: livePulse 1.5s ease-in-out infinite;
+  }
+  @keyframes livePulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  /* 空态 */
+  .empty-state {
+    flex: 1;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    color: #5a5a78;
+    text-align: center;
+    padding: 20px;
+  }
+  .empty-state.hide { display: none; }
+  .empty-icon {
+    font-size: 64px; margin-bottom: 16px;
+    filter: grayscale(0.5); opacity: 0.4;
+    animation: emptyFloat 3s ease-in-out infinite;
+  }
+  @keyframes emptyFloat {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-8px); }
+  }
+  .empty-title { font-size: 15px; color: #8a8aa3; margin-bottom: 6px; }
+  .empty-sub { font-size: 12px; color: #4a4a65; line-height: 1.7; max-width: 320px; }
+
+  /* 队伍详情 */
+  .team-detail {
+    flex: 1;
+    display: none;
+    flex-direction: column;
+    gap: 14px;
+    opacity: 0;
+    transition: opacity 0.35s;
+  }
+  .team-detail.show {
+    display: flex; opacity: 1;
+  }
+
+  .team-banner {
+    background: linear-gradient(135deg, rgba(50, 40, 100, 0.5), rgba(30, 25, 70, 0.3));
+    border: 1px solid rgba(124, 92, 255, 0.25);
+    border-radius: 14px;
+    padding: 18px 20px;
+    display: flex; align-items: center; gap: 16px;
+    position: relative; overflow: hidden;
+  }
+  .team-banner::after {
+    content: ""; position: absolute; top: 0; right: 0; width: 200px; height: 100%;
+    background: radial-gradient(circle at top right, rgba(124,92,255,0.15), transparent 70%);
+    pointer-events: none;
+  }
+  .team-avatar {
+    width: 60px; height: 60px; border-radius: 14px;
+    background: linear-gradient(135deg, #ff7a8a, #ffb05a);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 28px;
+    box-shadow: 0 6px 16px rgba(255, 122, 138, 0.3);
+    flex-shrink: 0;
+  }
+  .team-banner-info { flex: 1; min-width: 0; }
+  .team-name {
+    font-size: 18px; font-weight: 700; color: #fff;
+    margin-bottom: 4px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .team-sub {
+    font-size: 12px; color: #8a8aa3;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .team-sub b { color: #b8a8ff; font-weight: 500; }
+  .team-sub .dot { color: #4a4a65; }
+  .team-mode {
+    padding: 6px 12px;
+    background: rgba(124, 92, 255, 0.2);
+    border: 1px solid rgba(124, 92, 255, 0.4);
+    border-radius: 8px;
+    font-size: 12px; color: #b8a8ff; font-weight: 500;
+    white-space: nowrap;
+  }
+
+  .stats-row {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px;
+  }
+  .stat-card {
+    background: rgba(0,0,0,0.25);
+    border: 1px solid rgba(255,255,255,0.05);
+    border-radius: 10px;
+    padding: 12px 14px;
+  }
+  .stat-card .label {
+    font-size: 10px; color: #6a6a85;
+    letter-spacing: 1px; text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+  .stat-card .value { font-size: 18px; color: #fff; font-weight: 700; }
+  .stat-card .value.full { color: #ff7a8a; }
+  .stat-card .value.ok { color: #7adba2; }
+  .stat-card .sub {
+    font-size: 10px; color: #6a6a85;
+    margin-top: 2px;
+  }
+
+  .members-section {
+    background: rgba(0,0,0,0.2);
+    border: 1px solid rgba(255,255,255,0.05);
+    border-radius: 12px;
+    padding: 14px 16px;
+  }
+  .members-head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 12px;
+  }
+  .members-head .title {
+    font-size: 12px; color: #c8c8dc; font-weight: 500;
+  }
+  .members-head .progress {
+    font-size: 11px; color: #8a8aa3;
+    font-variant-numeric: tabular-nums;
+  }
+  .members {
+    display: flex; gap: 10px; flex-wrap: wrap;
+  }
+  .member-slot {
+    width: 56px;
+    display: flex; flex-direction: column; align-items: center;
+    gap: 4px;
+  }
+  .member-avatar {
+    width: 44px; height: 44px; border-radius: 50%;
+    border: 2px solid rgba(124, 92, 255, 0.4);
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(0,0,0,0.3);
+    font-size: 14px; font-weight: 700;
+    position: relative;
+    transition: transform 0.2s;
+  }
+  .member-slot.filled .member-avatar {
+    background: linear-gradient(135deg, #5b8cff, #7c5cff);
+    color: #fff;
+    border-color: rgba(255,255,255,0.2);
+  }
+  .member-slot.filled:hover .member-avatar {
+    transform: scale(1.06);
+  }
+  .member-slot.leader .member-avatar::after {
+    content: "👑"; position: absolute;
+    top: -10px; right: -6px; font-size: 13px;
+  }
+  .member-slot.empty .member-avatar {
+    border-style: dashed;
+    color: #5a5a78;
+  }
+  .member-name {
+    font-size: 10px; color: #8a8aa3;
+    max-width: 56px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .member-slot.filled .member-name { color: #c8c8dc; }
+  .member-slot.empty .member-name { color: #4a4a65; }
+
+  .apply-btn {
+    width: 100%; height: 50px;
+    background: linear-gradient(135deg, #ff7a8a, #ffb05a);
+    border: none; border-radius: 12px;
+    color: #fff; font-size: 15px; font-weight: 700;
+    cursor: pointer; letter-spacing: 1.5px;
+    box-shadow: 0 6px 20px rgba(255, 122, 138, 0.35);
+    transition: all 0.2s;
+    margin-top: auto;
+  }
+  .apply-btn:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 8px 24px rgba(255, 122, 138, 0.5);
+  }
+  .apply-btn:disabled {
+    background: rgba(255,255,255,0.08);
+    color: #6a6a85;
+    box-shadow: none;
+    cursor: not-allowed;
+  }
+  .apply-btn.applying {
+    background: rgba(124, 92, 255, 0.3);
+    box-shadow: none;
+  }
+  .apply-btn.applied {
+    background: rgba(122, 219, 162, 0.18);
+    color: #7adba2;
+    border: 1px solid rgba(122, 219, 162, 0.4);
+    box-shadow: none;
+    cursor: default;
+  }
+
+  /* ====== 底部状态栏 ====== */
+  .statusbar {
+    height: 6%; min-height: 30px;
+    padding: 0 24px;
+    display: flex; align-items: center; justify-content: space-between;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    background: linear-gradient(0deg, rgba(0,0,0,0.25), transparent);
+    font-size: 11px; color: #6a6a85;
+    letter-spacing: 0.5px;
+    flex-shrink: 0;
+  }
+  .statusbar-left, .statusbar-right { display: flex; align-items: center; gap: 14px; }
+  .statusbar-item {
+    display: flex; align-items: center; gap: 5px;
+  }
+  .statusbar-item .icon { color: #b8a8ff; }
+  .statusbar-item b { color: #c8c8dc; font-weight: 500; font-variant-numeric: tabular-nums; }
+
+  /* ====== 匹配中浮层 ====== */
+  .matching-overlay {
+    position: absolute; inset: 0;
+    background: rgba(10, 8, 32, 0.92);
+    backdrop-filter: blur(8px);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.3s;
+    z-index: 10;
+  }
+  .matching-overlay.show { opacity: 1; pointer-events: auto; }
+  .matching-orb {
+    width: 110px; height: 110px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 30% 30%, #7c5cff, #5b8cff);
+    box-shadow:
+      0 0 80px rgba(124, 92, 255, 0.6),
+      inset 0 0 30px rgba(255,255,255,0.2);
+    position: relative;
+    animation: orbPulse 1.6s ease-in-out infinite;
+  }
+  .matching-orb::before, .matching-orb::after {
+    content: ""; position: absolute; inset: -12px;
+    border-radius: 50%;
+    border: 2px solid rgba(124, 92, 255, 0.4);
+    animation: orbRing 2s ease-out infinite;
+  }
+  .matching-orb::after { animation-delay: 1s; }
+  @keyframes orbPulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.08); }
+  }
+  @keyframes orbRing {
+    0% { transform: scale(1); opacity: 0.7; }
+    100% { transform: scale(1.7); opacity: 0; }
+  }
+  .matching-text {
+    font-size: 18px; color: #fff; font-weight: 600;
+    margin-top: 32px; letter-spacing: 1.5px;
+  }
+  .matching-sub {
+    font-size: 13px; color: #8a8aa3; margin-top: 8px;
+    font-variant-numeric: tabular-nums;
+  }
+  .cancel-btn {
+    margin-top: 36px;
+    padding: 11px 32px;
+    background: rgba(255,80,100,0.15);
+    border: 1px solid rgba(255,80,100,0.4);
+    border-radius: 10px;
+    color: #ff7a8a; font-size: 13px; cursor: pointer;
+    transition: all 0.15s;
+  }
+  .cancel-btn:hover { background: rgba(255,80,100,0.3); color: #fff; }
+
+  /* ====== Toast ====== */
+  .toast {
+    position: fixed; top: 24px; left: 50%;
+    transform: translateX(-50%) translateY(-20px);
+    padding: 12px 22px;
+    background: rgba(28, 22, 60, 0.95);
+    border: 1px solid rgba(124, 92, 255, 0.4);
+    border-radius: 12px;
+    color: #fff; font-size: 13px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+    display: flex; align-items: center; gap: 8px;
+    opacity: 0; pointer-events: none;
+    transition: all 0.3s;
+    z-index: 100;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .toast.success { border-color: rgba(122, 219, 162, 0.5); }
+  .toast.success .icon { color: #7adba2; }
+  .toast.error { border-color: rgba(255, 122, 138, 0.5); }
+  .toast.error .icon { color: #ff7a8a; }
+
+  /* 加载点 */
+  .dots span {
+    display: inline-block; width: 4px; height: 4px;
+    background: currentColor; border-radius: 50%;
+    margin: 0 1px;
+    animation: dotPulse 1.2s infinite;
+  }
+  .dots span:nth-child(2) { animation-delay: 0.15s; }
+  .dots span:nth-child(3) { animation-delay: 0.3s; }
+  @keyframes dotPulse {
+    0%, 60%, 100% { opacity: 0.3; transform: scale(1); }
+    30% { opacity: 1; transform: scale(1.3); }
+  }
+</style>
+</head>
+<body>
+
+<div id="stage">
+  <div id="frame">
+
+    <!-- ===== 顶部条 ===== -->
+    <div class="topbar">
+      <div class="topbar-left">
+        <div class="topbar-icon">⚔️</div>
+        <div>
+          <div class="topbar-title">加入队伍</div>
+          <div class="topbar-sub">JOIN A SQUAD</div>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <div class="player-card">
+          <div class="player-avatar">L</div>
+          <div class="player-info">
+            <div class="player-name">LeahLk</div>
+            <div class="player-rank">⭐ 钻石 III · ID 88521</div>
+          </div>
+        </div>
+        <div class="head-close" id="closeBtn" title="关闭">✕</div>
+      </div>
+    </div>
+
+    <!-- ===== 主体两栏 ===== -->
+    <div class="main">
+
+      <!-- 左侧操作 -->
+      <div class="left-panel">
+        <div>
+          <div class="section-title">输入邀请码</div>
+          <div class="search-row">
+            <div class="search-input-wrap">
+              <input type="text" id="codeInput" placeholder="例如：DRAGON-666" maxlength="12" autocomplete="off" />
+              <button class="clear-btn" id="clearBtn" title="清空">✕</button>
+              <button class="paste-btn" id="pasteBtn" title="粘贴">📋 粘贴</button>
+            </div>
+            <button class="search-btn" id="searchBtn" disabled>
+              <span id="searchBtnText">🔍</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="hint-text" id="hintText">
+          💡 输入邀请码搜索队伍，或使用下方"随机加入"功能
+        </div>
+
+        <div class="divider">或者</div>
+
+        <div>
+          <div class="section-title">快速匹配</div>
+          <button class="random-btn" id="randomBtn">
+            <span class="dice">🎲</span>
+            <span>随机加入</span>
+            <span class="label-sub">系统智能匹配</span>
+          </button>
+        </div>
+
+        <div class="quick-tips">
+          <b>💡 测试邀请码</b><br/>
+          <code>DRAGON-666</code> · <code>FROST-2024</code><br/>
+          <code>WOLF-9527</code> · <code>FULL-9999</code>(满员)<br/>
+          <br/>
+          <kbd>Enter</kbd> 搜索 · <kbd>Esc</kbd> 取消匹配
+        </div>
+      </div>
+
+      <!-- 右侧详情 -->
+      <div class="right-panel">
+        <div class="right-head">
+          <div class="label" id="rightLabel">队伍详情</div>
+          <div class="live-stat">
+            <span class="dot"></span>
+            <span><b id="onlineCount">12,847</b> 名玩家在线</span>
+          </div>
+        </div>
+
+        <!-- 空态 -->
+        <div class="empty-state" id="emptyState">
+          <div class="empty-icon">🎯</div>
+          <div class="empty-title">等待你加入战斗</div>
+          <div class="empty-sub">在左侧输入邀请码搜索队伍，<br/>或点击「随机加入」让系统为你智能匹配</div>
+        </div>
+
+        <!-- 队伍详情 -->
+        <div class="team-detail" id="teamDetail">
+          <div class="team-banner">
+            <div class="team-avatar" id="teamAvatar">🐉</div>
+            <div class="team-banner-info">
+              <div class="team-name" id="teamName">—</div>
+              <div class="team-sub">
+                队长 · <b id="teamLeader">—</b>
+                <span class="dot">·</span>
+                <span id="teamCode">CODE</span>
+              </div>
+            </div>
+            <div class="team-mode" id="teamMode">—</div>
+          </div>
+
+          <div class="stats-row">
+            <div class="stat-card">
+              <div class="label">队伍人数</div>
+              <div class="value" id="teamCount">—</div>
+              <div class="sub" id="teamCountSub">—</div>
+            </div>
+            <div class="stat-card">
+              <div class="label">平均等级</div>
+              <div class="value" id="teamLevel">—</div>
+              <div class="sub">推荐 50+</div>
+            </div>
+            <div class="stat-card">
+              <div class="label">语音状态</div>
+              <div class="value" id="teamVoice">—</div>
+              <div class="sub" id="teamVoiceSub">—</div>
+            </div>
+            <div class="stat-card">
+              <div class="label">胜率</div>
+              <div class="value" id="teamWinrate">—</div>
+              <div class="sub">近 30 天</div>
+            </div>
+          </div>
+
+          <div class="members-section">
+            <div class="members-head">
+              <div class="title">👥 队伍成员</div>
+              <div class="progress" id="teamProgress">— / —</div>
+            </div>
+            <div class="members" id="teamMembers"></div>
+          </div>
+
+          <button class="apply-btn" id="applyBtn">📨 申请入队</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== 底部状态栏 ===== -->
+    <div class="statusbar">
+      <div class="statusbar-left">
+        <div class="statusbar-item"><span class="icon">⚡</span> 服务器：<b>华南 1</b></div>
+        <div class="statusbar-item"><span class="icon">📶</span> 延迟：<b>28 ms</b></div>
+        <div class="statusbar-item"><span class="icon">🌐</span> 区服：<b>正常</b></div>
+      </div>
+      <div class="statusbar-right">
+        <div class="statusbar-item">匹配队列：<b id="queueCount">3,251</b></div>
+        <div class="statusbar-item">活跃队伍：<b id="teamsCount">894</b></div>
+      </div>
+    </div>
+
+    <!-- 匹配中浮层 -->
+    <div class="matching-overlay" id="matchingOverlay">
+      <div class="matching-orb"></div>
+      <div class="matching-text">
+        正在为你匹配队伍<span class="dots"><span></span><span></span><span></span></span>
+      </div>
+      <div class="matching-sub" id="matchingTimer">已等待 0 秒 · 预计 5-15 秒</div>
+      <button class="cancel-btn" id="cancelBtn">取消匹配</button>
+    </div>
+
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast">
+  <span class="icon" id="toastIcon">✓</span>
+  <span id="toastMsg">操作成功</span>
+</div>
+
+<script>
+// ============ Mock 数据 ============
+const MOCK_TEAMS = {
+  'DRAGON-666': {
+    name: '龙之团 · 巅峰战队',
+    leader: 'DragonLord',
+    leaderEmoji: '🐉',
+    mode: '5v5 排位',
+    avatarColor: 'linear-gradient(135deg, #ff7a8a, #ffb05a)',
+    levelAvg: 78, voice: '开启', voiceSub: '语音聊天中',
+    winrate: '67%',
+    members: [{ name: 'DragonLord', leader: true }, { name: 'IceQueen' }, { name: 'Shadow' }],
+    capacity: 5,
+  },
+  'FROST-2024': {
+    name: '寒霜联盟',
+    leader: 'FrostMage',
+    leaderEmoji: '❄️',
+    mode: '3v3 娱乐',
+    avatarColor: 'linear-gradient(135deg, #5bc8ff, #7c5cff)',
+    levelAvg: 52, voice: '关闭', voiceSub: '文字交流',
+    winrate: '54%',
+    members: [{ name: 'FrostMage', leader: true }],
+    capacity: 3,
+  },
+  'WOLF-9527': {
+    name: '孤狼小队',
+    leader: '断剑',
+    leaderEmoji: '🐺',
+    mode: '4v4 大乱斗',
+    avatarColor: 'linear-gradient(135deg, #7adba2, #5bc8ff)',
+    levelAvg: 65, voice: '开启', voiceSub: '语音聊天中',
+    winrate: '61%',
+    members: [{ name: '断剑', leader: true }, { name: '夜枭' }],
+    capacity: 4,
+  },
+  'FULL-9999': {
+    name: '满员王者团',
+    leader: '王者归来',
+    leaderEmoji: '👑',
+    mode: '5v5 排位',
+    avatarColor: 'linear-gradient(135deg, #ffb05a, #ff7a8a)',
+    levelAvg: 92, voice: '开启', voiceSub: '语音聊天中',
+    winrate: '83%',
+    members: [
+      { name: '王者归来', leader: true }, { name: '青莲剑歌' }, { name: '白起' },
+      { name: '小乔' }, { name: '貂蝉' },
+    ],
+    capacity: 5,
+  },
+};
+
+const $ = id => document.getElementById(id);
+const codeInput = $('codeInput'), pasteBtn = $('pasteBtn'), clearBtn = $('clearBtn');
+const searchBtn = $('searchBtn'), searchBtnText = $('searchBtnText');
+const hintText = $('hintText'), emptyState = $('emptyState'), teamDetail = $('teamDetail');
+const applyBtn = $('applyBtn'), randomBtn = $('randomBtn');
+const matchingOverlay = $('matchingOverlay'), matchingTimer = $('matchingTimer');
+const cancelBtn = $('cancelBtn'), closeBtn = $('closeBtn');
+
+let currentTeam = null, applyState = 'idle';
+let matchingTimerId = null, matchingTimeoutId = null;
+
+// ============ Toast ============
+let toastTimer = null;
+function toast(msg, type = 'success') {
+  const t = $('toast');
+  $('toastMsg').textContent = msg;
+  $('toastIcon').textContent = type === 'success' ? '✓' : (type === 'error' ? '✕' : 'ⓘ');
+  t.className = 'toast show ' + type;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2400);
+}
+
+function normalizeCode(raw) {
+  return raw.toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 12);
+}
+function setHint(text, type = '') {
+  hintText.className = 'hint-text ' + type;
+  hintText.innerHTML = text;
+}
+function updateSearchBtnState() {
+  const v = codeInput.value.trim();
+  searchBtn.disabled = v.length < 3;
+  clearBtn.classList.toggle('show', v.length > 0);
+}
+
+codeInput.addEventListener('input', e => {
+  const cleaned = normalizeCode(e.target.value);
+  if (cleaned !== e.target.value) e.target.value = cleaned;
+  updateSearchBtnState();
+  if (currentTeam) hideTeamDetail();
+  setHint('💡 输入邀请码搜索队伍，或使用下方"随机加入"功能');
+});
+codeInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !searchBtn.disabled) doSearch();
+});
+clearBtn.addEventListener('click', () => {
+  codeInput.value = ''; codeInput.focus();
+  updateSearchBtnState(); hideTeamDetail();
+  setHint('💡 输入邀请码搜索队伍，或使用下方"随机加入"功能');
+});
+
+pasteBtn.addEventListener('click', async () => {
+  try {
+    const text = await navigator.clipboard.readText();
+    if (!text) { toast('剪贴板为空', 'error'); return; }
+    codeInput.value = normalizeCode(text); codeInput.focus();
+    updateSearchBtnState();
+    toast('已粘贴邀请码', 'success');
+    if (!searchBtn.disabled) setTimeout(doSearch, 200);
+  } catch (err) {
+    toast('粘贴失败，请手动输入', 'error');
+  }
+});
+
+function doSearch() {
+  const code = codeInput.value.trim();
+  if (code.length < 3) return;
+  hideTeamDetail();
+  searchBtn.disabled = true;
+  searchBtnText.innerHTML = '<span class="dots"><span></span><span></span><span></span></span>';
+  setHint('🔍 正在搜索队伍…');
+  setTimeout(() => {
+    searchBtnText.textContent = '🔍'; searchBtn.disabled = false;
+    const team = MOCK_TEAMS[code];
+    if (team) {
+      currentTeam = { code, ...team };
+      showTeamDetail(currentTeam);
+      setHint(`✅ 找到队伍：<b style="color:#fff">${team.name}</b>`, 'success');
+    } else {
+      currentTeam = null;
+      setHint('❌ 未找到此队伍，请检查邀请码是否正确', 'error');
+    }
+  }, 700);
+}
+searchBtn.addEventListener('click', doSearch);
+
+function showTeamDetail(team) {
+  $('teamAvatar').textContent = team.leaderEmoji;
+  $('teamAvatar').style.background = team.avatarColor;
+  $('teamName').textContent = team.name;
+  $('teamLeader').textContent = team.leader;
+  $('teamCode').textContent = team.code;
+  $('teamMode').textContent = team.mode;
+
+  const filled = team.members.length, cap = team.capacity, isFull = filled >= cap;
+  $('teamCount').textContent = `${filled}/${cap}`;
+  $('teamCount').className = 'value ' + (isFull ? 'full' : 'ok');
+  $('teamCountSub').textContent = isFull ? '已满员' : `还可加入 ${cap - filled} 人`;
+  $('teamLevel').textContent = `Lv.${team.levelAvg}`;
+  $('teamVoice').textContent = team.voice;
+  $('teamVoiceSub').textContent = team.voiceSub;
+  $('teamWinrate').textContent = team.winrate;
+  $('teamProgress').textContent = `${filled} / ${cap}`;
+
+  const membersBox = $('teamMembers');
+  membersBox.innerHTML = '';
+  for (let i = 0; i < cap; i++) {
+    const slot = document.createElement('div');
+    const m = team.members[i];
+    if (m) {
+      slot.className = 'member-slot filled' + (m.leader ? ' leader' : '');
+      slot.innerHTML = `
+        <div class="member-avatar">${m.name.slice(0, 1).toUpperCase()}</div>
+        <div class="member-name">${m.name}</div>
+      `;
+      slot.title = m.name + (m.leader ? '（队长）' : '');
+    } else {
+      slot.className = 'member-slot empty';
+      slot.innerHTML = `
+        <div class="member-avatar">+</div>
+        <div class="member-name">空位</div>
+      `;
+    }
+    membersBox.appendChild(slot);
+  }
+
+  applyState = 'idle';
+  if (isFull) {
+    applyBtn.disabled = true;
+    applyBtn.textContent = '🚫 队伍已满员';
+    applyBtn.className = 'apply-btn';
+  } else {
+    applyBtn.disabled = false;
+    applyBtn.textContent = '📨 申请入队';
+    applyBtn.className = 'apply-btn';
+  }
+
+  emptyState.classList.add('hide');
+  teamDetail.classList.add('show');
+}
+
+function hideTeamDetail() {
+  teamDetail.classList.remove('show');
+  emptyState.classList.remove('hide');
+  currentTeam = null; applyState = 'idle';
+}
+
+applyBtn.addEventListener('click', () => {
+  if (!currentTeam || applyState !== 'idle') return;
+  applyState = 'applying';
+  applyBtn.disabled = true;
+  applyBtn.className = 'apply-btn applying';
+  applyBtn.innerHTML = '<span class="dots"><span></span><span></span><span></span></span> 申请发送中';
+  setTimeout(() => {
+    applyState = 'applied';
+    applyBtn.className = 'apply-btn applied';
+    applyBtn.innerHTML = '✓ 已发送申请，等待队长确认';
+    toast(`已向 ${currentTeam.leader} 发送入队申请`, 'success');
+  }, 900);
+});
+
+let matchingStart = 0;
+randomBtn.addEventListener('click', () => {
+  matchingOverlay.classList.add('show');
+  matchingStart = Date.now();
+  matchingTimer.textContent = '已等待 0 秒 · 预计 5-15 秒';
+  matchingTimerId = setInterval(() => {
+    const sec = Math.floor((Date.now() - matchingStart) / 1000);
+    matchingTimer.textContent = `已等待 ${sec} 秒 · 预计 5-15 秒`;
+  }, 1000);
+  const matchDelay = 4000 + Math.random() * 3000;
+  matchingTimeoutId = setTimeout(() => {
+    stopMatching();
+    const candidates = Object.entries(MOCK_TEAMS).filter(([_, t]) => t.members.length < t.capacity);
+    const [code, team] = candidates[Math.floor(Math.random() * candidates.length)];
+    codeInput.value = code; updateSearchBtnState();
+    currentTeam = { code, ...team };
+    showTeamDetail(currentTeam);
+    setHint(`🎲 已为你匹配到队伍：<b style="color:#fff">${team.name}</b>`, 'success');
+    applyState = 'applying';
+    applyBtn.disabled = true;
+    applyBtn.className = 'apply-btn applying';
+    applyBtn.innerHTML = '<span class="dots"><span></span><span></span><span></span></span> 自动加入中';
+    setTimeout(() => {
+      applyState = 'applied';
+      applyBtn.className = 'apply-btn applied';
+      applyBtn.innerHTML = `✓ 已加入「${team.name}」`;
+      toast('匹配成功，已加入队伍！', 'success');
+    }, 800);
+  }, matchDelay);
+});
+
+cancelBtn.addEventListener('click', () => {
+  stopMatching();
+  toast('已取消匹配', 'error');
+});
+
+function stopMatching() {
+  matchingOverlay.classList.remove('show');
+  clearInterval(matchingTimerId); clearTimeout(matchingTimeoutId);
+  matchingTimerId = null; matchingTimeoutId = null;
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && matchingOverlay.classList.contains('show')) {
+    stopMatching(); toast('已取消匹配', 'error');
+  }
+});
+
+closeBtn.addEventListener('click', () => toast('（关闭按钮，原型仅演示）', 'info'));
+
+// 状态栏数字微动效果
+setInterval(() => {
+  const onlineEl = $('onlineCount'), queueEl = $('queueCount'), teamsEl = $('teamsCount');
+  const jitter = (n, range) => Math.max(0, n + Math.floor((Math.random() - 0.5) * range));
+  onlineEl.textContent = jitter(12847, 60).toLocaleString();
+  queueEl.textContent = jitter(3251, 30).toLocaleString();
+  teamsEl.textContent = jitter(894, 10).toLocaleString();
+}, 2500);
+
+updateSearchBtnState();
+codeInput.focus();
+</script>
+
+</body>
+</html>
